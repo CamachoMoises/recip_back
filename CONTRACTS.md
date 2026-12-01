@@ -65,7 +65,7 @@ repositorios que afecte una petición/respuesta DEBE actualizar este archivo en 
 | Group | `id, name, is_active` |
 | Rating | `id, instructor_id, student_id, subject_days_id, subject_id, course_student_id, value` |
 | UserSuggestion | `id, user_id, title, description` |
-| EmailHistory | `id, email, user_id, nombre_archivo, fecha, tipo, descripcion, modulo` |
+| EmailHistory | `id, email, nombre_destinatario, user_id, nombre_archivo, fecha, tipo, descripcion, modulo` |
 
 ---
 
@@ -1408,12 +1408,23 @@ arranque usa `alter: false` y no las crea).
 ## Email History — `/api/email_history`
 
 ### GET /
-- Query: `user_id` (opcional)
-- `200` → array de EmailHistory (order fecha DESC) con alias `user` (`{ id, name, last_name, email }`)
+- Auth: sí (`authenticateJWT`)
+- Query: `user_id` (opcional, entero positivo)
+- Admin (`is_superuser=true`): sin `user_id` devuelve todos; con `user_id` válido filtra por ese usuario.
+- No admin: sin `user_id` o vacío devuelve solo su propio historial; con `user_id` igual al propio igual;
+  con `user_id` de otro usuario `403`.
+- `200` → array de EmailHistory (`fecha DESC`) con alias `user` (`{ id, name, last_name, email }`)
+- `400` JSON `{ message: 'user_id inválido' }`
+- `401` JSON `{ message: 'Usuario no encontrado' }` (usuario del token no existe)
+- `403` JSON `{ message: 'No autorizado para ver el historial de otros usuarios' }`
 
 ### POST /
+- Auth: sí (`authenticateJWT`). Body `multipart/form-data`/form (usa `upload.none()` + `convertTypes`).
 - Body (Joi): `email` (req, máx 255), `user_id` (req), `nombre_archivo` (req, máx 500), `fecha`
-  (req), `tipo` (default 'correo'), `descripcion`, `modulo`
+  (req), `tipo` (default `correo`), `descripcion` (opcional, null/''), `modulo` (opcional, null/''),
+  `nombre_destinatario` (opcional, máx 255, null/'')
+- Nota: `convertTypes` puede convertir strings numéricas a `Number`; el controller normaliza
+  `nombre_destinatario` a string antes de validar para evitar rechazo de un nombre numérico puro.
 - `201` → EmailHistory (sin `user`)
 
 ### DELETE /:id

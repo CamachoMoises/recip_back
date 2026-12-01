@@ -408,7 +408,7 @@ activos se eliminan solas de la respuesta. No quites esos `status: true`.
 | `/api/rating` | List ratings (public) |
 | `/api/config` | Run seeds/triggers (public) |
 | `/api/mail` | Send email (public) |
-| `/api/email_history` | Email history CRUD (list, create, delete) |
+| `/api/email_history` | Email history CRUD (list, create, delete). GET requiere auth: no-admin solo ve su propio historial; admin puede ver todos o filtrar por `user_id`. |
 | `/status` | Health check (public) |
 
 ## Endpoint Contracts

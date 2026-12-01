@@ -8,6 +8,7 @@ const createEmailHistorySchema = Joi.object({
 	tipo: Joi.string().max(100).default('correo'),
 	descripcion: Joi.string().optional().allow(null, ''),
 	modulo: Joi.string().optional().allow(null, ''),
+	nombre_destinatario: Joi.string().max(255).optional().allow(null, ''),
 });
 
 export { createEmailHistorySchema };

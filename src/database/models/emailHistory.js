@@ -12,6 +12,10 @@ export default (sequelize, DataTypes) => {
 				type: DataTypes.STRING(255),
 				allowNull: false,
 			},
+			nombre_destinatario: {
+				type: DataTypes.STRING(255),
+				allowNull: true,
+			},
 			user_id: {
 				type: DataTypes.INTEGER,
 				allowNull: false,
