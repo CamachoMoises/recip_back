@@ -76,8 +76,10 @@ async function init() {
 	app.get('/', (req, res) => {
 		//version de la API
 		const version = process.env.API_VERSION || '1.0.0';
-
-		res.send(`Proyecto R.E.C.I.P.E. - Backend API v${version}`);
+		const type = process.env.NODE_ENV || 'development';
+		res.send(
+			`Proyecto R.E.C.I.P.E. - ${type} - Backend API v${version} port:${PORT}`,
+		);
 	});
 
 	app.listen(PORT, () => {
