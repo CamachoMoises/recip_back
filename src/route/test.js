@@ -28,6 +28,8 @@ import {
 	ReportTestCorrectAnswers,
 	ReportTestQuestions,
 	ReportTestResults,
+	ReportTestMonitoringAttempts,
+	ReportTestMonitoringAttemptDetail,
 	ReactivateCourseStudentTest,
 	TestCourseDetail,
 	UnlinkTestFromCourse,
@@ -112,6 +114,18 @@ router.get(
 	'/reports/tests/:test_id/results',
 	authenticateJWT,
 	ReportTestResults,
+);
+router.get(
+	'/reports/tests/:test_id/monitoring/attempts',
+	authenticateJWT,
+	requireSuperuser,
+	ReportTestMonitoringAttempts,
+);
+router.get(
+	'/reports/tests/:test_id/monitoring/attempts/:course_student_test_id',
+	authenticateJWT,
+	requireSuperuser,
+	ReportTestMonitoringAttemptDetail,
 );
 router.get(
 	'/reports/tests/:test_id/attempts/:course_student_test_id',

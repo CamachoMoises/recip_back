@@ -56,6 +56,7 @@ import {
 	getTestAttemptQuestions,
 	getTestCorrectAnswers,
 	getTestQuestionSheet,
+	getTestMonitoringAttempts,
 	getTestResults,
 	getTestSummaries,
 } from '../database/repositories/testReport.js';
@@ -1373,7 +1374,8 @@ export const ReportTestQuestions = async (req, res) => {
 			return respondInvalidId(res, 'question_type_id');
 		}
 
-		return await respondTestReport(res, getTestQuestionSheet, testId, {
+		return await respondTestReport(res, getTestQuestionSheet,
+	getTestMonitoringAttempts, testId, {
 			status: parseOptionalStatus(status),
 			question_type_id: question_type_id
 				? parseInt(question_type_id)
@@ -1513,6 +1515,84 @@ export const ReportTestResults = async (req, res) => {
 		res.status(200).json(results);
 	} catch (error) {
 		console.error('Error al obtener los resultados del examen:', error);
+		res.status(500).json({ error: 'Error interno del servidor' });
+	}
+};
+
+// -----------------------------------------------------------------------------
+// Monitoreo en tiempo real de intentos (solo lectura, admin)
+// -----------------------------------------------------------------------------
+
+export const ReportTestMonitoringAttempts = async (req, res) => {
+	try {
+		const { ok, testId } = readReportParams(req);
+		if (!ok) return respondInvalidId(res, 'test_id');
+
+		const { student_id, finished, active_only, pageSize, currentPage } = req.query;
+
+		if (student_id && isNaN(student_id)) {
+			return respondInvalidId(res, 'student_id');
+		}
+
+		const finishedValue = parseOptionalStatus(finished);
+		if (typeof finished !== 'undefined' && typeof finishedValue === 'undefined') {
+			return respondInvalidId(res, 'finished');
+		}
+
+		const activeOnlyValue = parseOptionalStatus(active_only);
+		if (typeof active_only !== 'undefined' && typeof activeOnlyValue === 'undefined') {
+			return respondInvalidId(res, 'active_only');
+		}
+
+		if (typeof pageSize !== 'undefined') {
+			const n = Number(pageSize);
+			const valid = n === -1 || (Number.isInteger(n) && n >= 1);
+			if (!valid) return respondInvalidId(res, 'pageSize');
+		}
+
+		if (typeof currentPage !== 'undefined') {
+			const n = Number(currentPage);
+			if (!Number.isInteger(n) || n < 1) {
+				return respondInvalidId(res, 'currentPage');
+			}
+		}
+
+		const payload = await getTestMonitoringAttempts(testId, {
+			student_id: student_id ? parseInt(student_id) : undefined,
+			finished: finishedValue,
+			active_only: activeOnlyValue,
+			pageSize,
+			currentPage,
+		});
+		res.status(200).json(payload);
+	} catch (error) {
+		console.error('Error al obtener monitoreo de intentos:', error);
+		res.status(500).json({ error: 'Error interno del servidor' });
+	}
+};
+
+export const ReportTestMonitoringAttemptDetail = async (req, res) => {
+	try {
+		const { ok, invalid, testId, cstId } = readReportParams(req);
+		if (!ok) return respondInvalidId(res, invalid);
+
+		const { status, question_type_id } = req.query;
+		if (question_type_id && isNaN(question_type_id)) {
+			return respondInvalidId(res, 'question_type_id');
+		}
+
+		// Incluye respuesta deserializada, veredicto y respuestas correctas
+		// para que el admin supervise en tiempo real qué respondió el alumno.
+		const payload = await getTestAttemptAnswers(testId, cstId, {
+			status: parseOptionalStatus(status),
+			question_type_id: question_type_id ? parseInt(question_type_id) : undefined,
+		});
+		if (!payload) {
+			return res.status(404).json({ error: 'CourseStudentTest not found' });
+		}
+		return res.status(200).json(payload);
+	} catch (error) {
+		console.error('Error al obtener detalle de monitoreo del intento:', error);
 		res.status(500).json({ error: 'Error interno del servidor' });
 	}
 };

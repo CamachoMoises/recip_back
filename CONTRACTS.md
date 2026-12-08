@@ -1135,6 +1135,39 @@ arranque usa `alter: false` y no las crea).
 
 ---
 
+#### GET /reports/tests/:test_id/monitoring/attempts
+- Auth: sí (`authenticateJWT` + `requireSuperuser`, solo admin `is_superuser`)
+- Params: `test_id`
+- Query: `student_id` (opcional), `finished` (opcional, `true|false`), `active_only`
+  (opcional, `true|false`; si es `true` fuerza solo intentos no finalizados), `pageSize`
+  (default 20, acepta `-1` = todos), `currentPage` (default 1)
+- `200` → `{ data, totalItems, currentPage, pageSize, totalPages }`, ordenado por
+  `updated_at DESC, id DESC` (actividad más reciente primero). Endpoint de **solo lectura**
+  para polling/supervisión en tiempo real (no escribe nada).
+  - Cada `data[]`: `attempt_id, attempt_code, test_id, course_student_id, attempts, date,
+    finished, approve, status, score, student` (o `null`) con
+    `user: { id, name, last_name, email }` (o `null`), `total_questions, answered_count,
+    pending_count, progress_percent` (0-100, 2 decimales), `last_answer_at` (MAX
+    `updated_at` de `course_student_test_answer`, o `null`), `started_at`
+    (`course_student_test.created_at`), `updated_at` (`course_student_test.updated_at`)
+- Errores: `400 { error: 'Parámetro <name> inválido' }`; `401/403` JSON `{ message }` por auth/admin.
+
+#### GET /reports/tests/:test_id/monitoring/attempts/:course_student_test_id
+- Auth: sí (`authenticateJWT` + `requireSuperuser`, solo admin `is_superuser`)
+- Params: `test_id`, `course_student_test_id`; Query: `status`, `question_type_id` (opcionales)
+- `200` → **mismo shape** que
+  `GET /reports/tests/:test_id/attempts/:course_student_test_id/answers`
+  (encabezado del intento + `questions[]` con respuesta deserializada del alumno,
+  `student_selected_ids`, `student_response` / `student_response_raw`, `correct_answers` /
+  `correct_answers_text`, `result` `CORRECTA|PARCIAL|INCORRECTA|SIN_RESPUESTA`,
+  `points_possible`, `points_scored`).
+- Permite al admin ver en tiempo real qué respondió el alumno y las respuestas correctas/veredicto.
+  Nota: endpoint solo lectura; `points_scored`/`result` reflejan lo almacenado. Antes de finalizar
+  el intento, los scores por respuesta pueden estar sin calcular (`null`) y el veredicto de tipos
+  2/4/5 puede no representar la evaluación final.
+- `404` JSON `{ error: 'CourseStudentTest not found' }` si no existe o no pertenece al test.
+- Errores: `400 { error: 'Parámetro <name> inválido' }`; `401/403` JSON `{ message }` por auth/admin.
+
 ## Attendance — `/api/attendance`
 
 ### GET /

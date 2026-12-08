@@ -578,6 +578,153 @@ const getTestAttemptQuestions = async (test_id, cst_id, filters = {}) => {
  * aparte: hacer SUM() a través de hasMany dentro del findAndCountAll infla
  * `totalItems` por el producto cartesiano de las filas hijas.
  */
+// -----------------------------------------------------------------------------
+// 8) Monitoreo en tiempo real (solo lectura, para admin)
+// -----------------------------------------------------------------------------
+
+/**
+ * Lista intentos de un examen con progreso para supervisi�n. Dise�ado para
+ * polling: no escribe nada y devuelve el estado actual del intento.
+ * ctive_only=true limita a intentos no finalizados.
+ */
+const getTestMonitoringAttempts = async (test_id, filters = {}) => {
+	const { student_id, finished, active_only, pageSize, currentPage } = filters;
+
+	const where = { test_id };
+	if (student_id) where.student_id = student_id;
+	if (typeof finished === 'boolean') where.finished = finished;
+	if (active_only === true) where.finished = false;
+
+	const unlimited = Number(pageSize) === -1;
+	const size = unlimited ? null : Number(pageSize) || 20;
+	const page = Number(currentPage) || 1;
+	const offset = unlimited ? 0 : (page - 1) * size;
+
+	const paged = await CourseStudentTest.findAndCountAll({
+		distinct: true,
+		col: 'id',
+		where,
+		attributes: [
+			'id',
+			'test_id',
+			'student_id',
+			'course_student_id',
+			'code',
+			'attempts',
+			'date',
+			'score',
+			'approve',
+			'status',
+			'finished',
+			'createdAt',
+			'updatedAt',
+		],
+		include: [
+			{
+				model: Student,
+				as: 'student',
+				attributes: ['id', 'user_id', 'status'],
+				include: [
+					{
+						model: User,
+						as: 'user',
+						attributes: ['id', 'name', 'last_name', 'email'],
+					},
+				],
+			},
+			{ model: Test, as: 'test', attributes: TEST_ATTRIBUTES },
+		],
+		order: [['updatedAt', 'DESC'], ['id', 'DESC']],
+		...(unlimited ? {} : { limit: size, offset }),
+	});
+
+	const rows = paged.rows.map(toPlain);
+	const ids = rows.map((r) => r.id);
+
+	let answeredByAttempt = new Map();
+	let totalByAttempt = new Map();
+	let lastAnswerByAttempt = new Map();
+
+	if (ids.length > 0) {
+		const [answeredRows, totalRows, lastRows] = await Promise.all([
+			CourseStudentTestQuestion.findAll({
+				attributes: [
+					'course_student_test_id',
+					[fn('COUNT', col('course_student_test_question.id')), 'answered_count'],
+				],
+				where: {
+					course_student_test_id: { [Op.in]: ids },
+					Answered: true,
+				},
+				group: ['course_student_test_id'],
+				raw: true,
+			}),
+			CourseStudentTestQuestion.findAll({
+				attributes: [
+					'course_student_test_id',
+					[fn('COUNT', col('course_student_test_question.id')), 'total_questions'],
+				],
+				where: { course_student_test_id: { [Op.in]: ids } },
+				group: ['course_student_test_id'],
+				raw: true,
+			}),
+			CourseStudentTestAnswer.findAll({
+				attributes: [
+					'course_student_test_id',
+					[fn('MAX', col('updated_at')), 'last_answer_at'],
+				],
+				where: { course_student_test_id: { [Op.in]: ids } },
+				group: ['course_student_test_id'],
+				raw: true,
+			}),
+		]);
+
+		answeredByAttempt = new Map(
+			answeredRows.map((r) => [r.course_student_test_id, Number(r.answered_count)]),
+		);
+		totalByAttempt = new Map(
+			totalRows.map((r) => [r.course_student_test_id, Number(r.total_questions)]),
+		);
+		lastAnswerByAttempt = new Map(
+			lastRows.map((r) => [r.course_student_test_id, r.last_answer_at ?? null]),
+		);
+	}
+
+	const data = rows.map((row) => {
+		const totalQuestions = totalByAttempt.get(row.id) ?? 0;
+		const answeredCount = answeredByAttempt.get(row.id) ?? 0;
+		return {
+			attempt_id: row.id,
+			attempt_code: row.code,
+			test_id: row.test_id,
+			course_student_id: row.course_student_id,
+			attempts: row.attempts,
+			date: row.date,
+			finished: row.finished,
+			approve: row.approve,
+			status: row.status,
+			score: row.score,
+			student: row.student ?? null,
+			total_questions: totalQuestions,
+			answered_count: answeredCount,
+			pending_count: Math.max(totalQuestions - answeredCount, 0),
+			progress_percent:
+				totalQuestions > 0 ? Number(((answeredCount / totalQuestions) * 100).toFixed(2)) : 0,
+			last_answer_at: lastAnswerByAttempt.get(row.id) ?? null,
+			started_at: row.createdAt ?? row.created_at ?? null,
+			updated_at: row.updatedAt ?? row.updated_at ?? null,
+		};
+	});
+
+	const totalItems = paged.count;
+	return {
+		data,
+		totalItems,
+		currentPage: unlimited ? 1 : page,
+		pageSize: unlimited ? -1 : size,
+		totalPages: totalItems === 0 ? 0 : unlimited ? 1 : Math.ceil(totalItems / size),
+	};
+};
 const getTestResults = async (test_id, filters = {}) => {
 	const { student_id, finished, pageSize, currentPage } = filters;
 
@@ -730,6 +877,7 @@ export {
 	getTestAttemptQuestions,
 	getTestCorrectAnswers,
 	getTestQuestionSheet,
+	getTestMonitoringAttempts,
 	getTestResults,
 	getTestSummaries,
 };
