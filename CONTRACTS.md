@@ -890,7 +890,10 @@ arranque usa `alter: false` y no las crea).
 ### DELETE /questions/by-test/:test_id
 - Auth: sí
 - Params: `test_id`
-- Elimina todas las preguntas del test y sus `answer` asociadas en una transacción.
+- Query opcional: `question_type_id`, `test_question_type_id` (mismo filtro que
+  `GET /questions/by-test/:test_id`). Si vienen con valor `> 0`, el borrado se acota
+  a esa categoría; **sin ellos se borran todas las preguntas del examen**.
+- Elimina las preguntas seleccionadas y sus `answer` asociadas en una transacción.
 - `200` → `{ deleted_count, deleted_answers_count }`
 - `400` JSON `{ error: 'Parámetro test_id inválido' }`
 - `404` JSON `{ error: 'Test not found' }`

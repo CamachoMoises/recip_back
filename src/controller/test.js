@@ -719,7 +719,16 @@ export const DeleteQuestionsByTest = async (req, res) => {
 				.json({ error: 'Parámetro test_id inválido' });
 		}
 
-		const result = await deleteQuestionsByTestId(test_id);
+		const { question_type_id, test_question_type_id } = req.query;
+		const filters = {};
+		if (question_type_id && !isNaN(question_type_id) && parseInt(question_type_id) > 0) {
+			filters.question_type_id = parseInt(question_type_id);
+		}
+		if (test_question_type_id && !isNaN(test_question_type_id) && parseInt(test_question_type_id) > 0) {
+			filters.test_question_type_id = parseInt(test_question_type_id);
+		}
+
+		const result = await deleteQuestionsByTestId(test_id, filters);
 		res.status(200).json(result);
 	} catch (error) {
 		if (error.message === 'Test not found') {

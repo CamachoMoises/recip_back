@@ -784,16 +784,27 @@ const deleteQuestionById = async (id) =>
 		};
 	});
 
-const deleteQuestionsByTestId = async (test_id) =>
+const deleteQuestionsByTestId = async (test_id, filters = {}) =>
 	sequelize.transaction(async (transaction) => {
 		const test = await Test.findByPk(test_id, { transaction });
 		if (!test) {
 			throw new Error('Test not found');
 		}
 
+		// Sin filtros se mantienen el borrado masivo de todo el examen; con
+		// `question_type_id` / `test_question_type_id` se acota a la categoría
+		// que muestra `config/testQuestion/:course_id/:test_id/...`.
+		const whereClause = { test_id };
+		if (filters.question_type_id > 0) {
+			whereClause.question_type_id = filters.question_type_id;
+		}
+		if (filters.test_question_type_id > 0) {
+			whereClause.test_question_type_id = filters.test_question_type_id;
+		}
+
 		const questions = await Question.findAll({
 			attributes: ['id'],
-			where: { test_id },
+			where: whereClause,
 			transaction,
 		});
 		const questionIds = questions.map((question) => question.id);
