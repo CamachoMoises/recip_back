@@ -26,6 +26,9 @@ cloudinaryApp.config({
 	api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
+const CLOUDINARY_SIGNATURES_FOLDER =
+	process.env.CLOUDINARY_SIGNATURES_FOLDER || 'firmas';
+
 const app = express();
 
 app.use(morgan('dev'));
@@ -73,5 +76,5 @@ app.use('/api/course_groups', courseGroupRoutes);
 app.use('/api/email_history', emailHistoryRoutes);
 app.use('/api/instructor', instructorRoutes);
 
-export { cloudinaryApp };
+export { cloudinaryApp, CLOUDINARY_SIGNATURES_FOLDER };
 export default app;

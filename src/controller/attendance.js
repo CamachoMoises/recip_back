@@ -23,7 +23,7 @@ import {
 	getSignatureByAttendanceId,
 	deleteAttendanceSignature,
 } from '../database/repositories/attendanceSignature.js';
-import { cloudinaryApp } from '../app.js';
+import { cloudinaryApp, CLOUDINARY_SIGNATURES_FOLDER } from '../app.js';
 
 export const ListAttendance = async (req, res) => {
 	try {
@@ -246,11 +246,11 @@ export const SaveAttendanceSignature = async (req, res) => {
 			});
 		}
 
-		const publicId = `firmas/attendance_signature_${attendance_id}`;
+		const publicId = `attendance_signature_${attendance_id}`;
 
 		const cloudinaryResult = await cloudinaryApp.uploader.upload(signature, {
 			public_id: publicId,
-			folder: 'firmas',
+			folder: CLOUDINARY_SIGNATURES_FOLDER,
 			format: 'webp',
 			overwrite: true,
 			transformation: [{ quality: 'auto' }],
@@ -290,7 +290,9 @@ export const DeleteAttendanceSignature = async (req, res) => {
 			});
 		}
 
-		const publicId = `firmas/attendance_signature_${id}`;
+		const publicId =
+			extractPublicIdFromUrl(signature.signature_url) ||
+			`${CLOUDINARY_SIGNATURES_FOLDER}/attendance_signature_${id}`;
 
 		await cloudinaryApp.uploader.destroy(publicId);
 

@@ -22,7 +22,9 @@ import {
 	upsertAssessmentSignature,
 	deleteAssessmentSignature,
 } from '../database/repositories/assessmentSignature.js';
-import { cloudinaryApp } from '../app.js';
+import { cloudinaryApp, CLOUDINARY_SIGNATURES_FOLDER } from '../app.js';
+import { models } from '../database/index.js';
+import { extractPublicIdFromUrl } from '../utils/cloudinary.js';
 
 const round1 = (value) =>
 	value === null || value === undefined
@@ -462,7 +464,12 @@ export const DeleteAssessmentSignature = async (req, res) => {
 			});
 		}
 
-		const publicId = `firmas/signature_${typeNum}_${CSAD_id}`;
+		const existing = await models.AssessmentSignature.findOne({
+			where: { csad_id: CSAD_id, signature_type: typeNum },
+		});
+		const publicId =
+			extractPublicIdFromUrl(existing?.signature_url) ||
+			`${CLOUDINARY_SIGNATURES_FOLDER}/signature_${typeNum}_${CSAD_id}`;
 
 		await cloudinaryApp.uploader.destroy(publicId);
 
@@ -488,11 +495,11 @@ const uploadSignature = async (
 ) => {
 	if (!signatureData) return null;
 
-	const publicId = `firmas/signature_${signatureType}_${CSAD_id}`;
+	const publicId = `signature_${signatureType}_${CSAD_id}`;
 
 	const cloudinaryResult = await cloudinaryApp.uploader.upload(signatureData, {
 		public_id: publicId,
-		folder: 'firmas',
+		folder: CLOUDINARY_SIGNATURES_FOLDER,
 		format: 'webp',
 		overwrite: true,
 		transformation: [{ quality: 'auto' }],

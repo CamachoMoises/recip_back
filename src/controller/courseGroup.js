@@ -22,7 +22,8 @@ import {
 	deleteSignature,
 } from '../database/repositories/courseGroupSignature.js';
 import { models } from '../database/index.js';
-import { cloudinaryApp } from '../app.js';
+import { cloudinaryApp, CLOUDINARY_SIGNATURES_FOLDER } from '../app.js';
+import { extractPublicIdFromUrl } from '../utils/cloudinary.js';
 
 const { Course } = models;
 
@@ -162,11 +163,11 @@ export const SaveCourseGroupSignature = async (req, res) => {
 			});
 		}
 
-		const publicId = `firmas/course_group_${course_group_id}_day_${ordinal}_${signature_number}`;
+		const publicId = `course_group_${course_group_id}_day_${ordinal}_${signature_number}`;
 
 		const cloudinaryResult = await cloudinaryApp.uploader.upload(signature, {
 			public_id: publicId,
-			folder: 'firmas',
+			folder: CLOUDINARY_SIGNATURES_FOLDER,
 			format: 'webp',
 			overwrite: true,
 			transformation: [{ quality: 'auto' }],
@@ -220,7 +221,9 @@ export const DeleteCourseGroupSignature = async (req, res) => {
 			});
 		}
 
-		const publicId = `firmas/course_group_${signature.course_group_id}_day_${signature.day_number}_${signature.signature_number}`;
+		const publicId =
+			extractPublicIdFromUrl(signature.signature_url) ||
+			`${CLOUDINARY_SIGNATURES_FOLDER}/course_group_${signature.course_group_id}_day_${signature.day_number}_${signature.signature_number}`;
 
 		await cloudinaryApp.uploader.destroy(publicId);
 
