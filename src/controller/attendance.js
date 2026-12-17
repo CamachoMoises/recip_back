@@ -24,6 +24,7 @@ import {
 	deleteAttendanceSignature,
 } from '../database/repositories/attendanceSignature.js';
 import { cloudinaryApp, CLOUDINARY_SIGNATURES_FOLDER } from '../app.js';
+import { extractPublicIdFromUrl } from '../utils/cloudinary.js';
 
 export const ListAttendance = async (req, res) => {
 	try {

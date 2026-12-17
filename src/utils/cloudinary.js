@@ -5,6 +5,6 @@
  */
 export const extractPublicIdFromUrl = (url) => {
 	if (typeof url !== 'string' || !url) return null;
-	const match = url.match(/\/upload\/(?:v\d+\/)?(.+?)(?:\.[^.\/]+)?$/);
+	const match = url.match(/\/upload\/(?:v\d+\/)?(.+?)(?:\.[^./]+)?$/);
 	return match ? match[1] : null;
 };
